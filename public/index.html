@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Checkout Pro - Mercado Pago</title>
+  <script src="https://sdk.mercadopago.com/js/v2"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 1rem;
+    }
+
+    .container {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+      padding: 2rem;
+      max-width: 500px;
+      width: 100%;
+    }
+
+    h1 {
+      color: #1f2937;
+      margin-bottom: 0.5rem;
+      font-size: 1.875rem;
+    }
+
+    .subtitle {
+      color: #6b7280;
+      margin-bottom: 2rem;
+      font-size: 0.875rem;
+    }
+
+    .form-group {
+      margin-bottom: 1.5rem;
+    }
+
+    label {
+      display: block;
+      color: #374151;
+      font-weight: 500;
+      margin-bottom: 0.5rem;
+      font-size: 0.875rem;
+    }
+
+    input {
+      width: 100%;
+      padding: 0.75rem;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-size: 1rem;
+      transition: border-color 0.3s;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+
+    .btn {
+      width: 100%;
+      padding: 0.875rem;
+      background: #009ee3;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.3s;
+      margin-top: 1rem;
+    }
+
+    .btn:hover {
+      background: #0088c7;
+    }
+
+    .btn:disabled {
+      background: #9ca3af;
+      cursor: not-allowed;
+    }
+
+    .loading {
+      display: none;
+      text-align: center;
+      color: #6b7280;
+      margin-top: 1rem;
+    }
+
+    .loading.active {
+      display: block;
+    }
+
+    .error {
+      background: #fee2e2;
+      color: #991b1b;
+      padding: 0.75rem;
+      border-radius: 6px;
+      margin-top: 1rem;
+      display: none;
+    }
+
+    .error.active {
+      display: block;
+    }
+
+    .info-box {
+      background: #eff6ff;
+      border-left: 4px solid #3b82f6;
+      padding: 1rem;
+      border-radius: 6px;
+      margin-bottom: 1.5rem;
+      font-size: 0.875rem;
+      color: #1e40af;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🛒 Checkout Pro</h1>
+    <p class="subtitle">Integración de Mercado Pago</p>
+
+    <div class="info-box">
+      <strong>💡 Información:</strong> Completa el formulario y haz clic en "Pagar con Mercado Pago" para iniciar el checkout.
+    </div>
+
+    <form id="checkout-form">
+      <div class="form-group">
+        <label for="title">Título del producto</label>
+        <input type="text" id="title" name="title" value="Producto de ejemplo" required>
+      </div>
+
+      <div class="form-group">
+        <label for="description">Descripción</label>
+        <input type="text" id="description" name="description" value="Descripción del producto" required>
+      </div>
+
+      <div class="form-group">
+        <label for="quantity">Cantidad</label>
+        <input type="number" id="quantity" name="quantity" value="1" min="1" required>
+      </div>
+
+      <div class="form-group">
+        <label for="price">Precio</label>
+        <input type="number" id="price" name="price" value="100" min="0" step="0.01" required>
+      </div>
+
+      <div class="form-group">
+        <label for="currency">Moneda</label>
+        <input type="text" id="currency" name="currency" value="CLP" required>
+      </div>
+
+      <button type="submit" class="btn" id="checkout-btn">
+        Pagar con Mercado Pago
+      </button>
+
+      <div class="loading" id="loading">
+        Creando preferencia de pago...
+      </div>
+
+      <div class="error" id="error"></div>
+    </form>
+  </div>
+
+  <script>
+    const form = document.getElementById('checkout-form');
+    const checkoutBtn = document.getElementById('checkout-btn');
+    const loading = document.getElementById('loading');
+    const errorDiv = document.getElementById('error');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      // Deshabilitar botón y mostrar loading
+      checkoutBtn.disabled = true;
+      loading.classList.add('active');
+      errorDiv.classList.remove('active');
+
+      try {
+        // Obtener datos del formulario
+        const formData = new FormData(form);
+        const data = {
+          title: formData.get('title'),
+          description: formData.get('description'),
+          quantity: parseInt(formData.get('quantity')),
+          price: parseFloat(formData.get('price')),
+          currency: formData.get('currency'),
+        };
+
+        // Crear preferencia de pago
+        const response = await fetch('/api/create-preference', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(data),
+        });
+
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.message || 'Error al crear la preferencia');
+        }
+
+        const { init_point, sandbox_init_point } = await response.json();
+
+        // Redirigir al checkout de Mercado Pago
+        // Usa sandbox_init_point para pruebas, init_point para producción
+        const checkoutUrl = sandbox_init_point || init_point;
+        window.location.href = checkoutUrl;
+      } catch (error) {
+        console.error('Error:', error);
+        errorDiv.textContent = error.message || 'Error al procesar el pago';
+        errorDiv.classList.add('active');
+        checkoutBtn.disabled = false;
+        loading.classList.remove('active');
+      }
+    });
+  </script>
+</body>
+</html>
+
